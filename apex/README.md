@@ -67,7 +67,14 @@ npm run render         # seed JSON → out/Priyadeep_Jaiswal_Resume.pdf (+ .tex)
 ## Models
 
 Tiered per the APEX doctrine — `claude-haiku-4-5` for extraction, `claude-opus-4-8` for
-tailoring. Override with `APEX_EXTRACT_MODEL` / `APEX_TAILOR_MODEL`.
+tailoring (override with `APEX_EXTRACT_MODEL` / `APEX_TAILOR_MODEL`). When
+`ANTHROPIC_API_KEY` is absent, APEX falls back to **Gemini** via `GEMINI_API_KEY`
+(`gemini-flash-latest` by default; override with `APEX_GEMINI_EXTRACT_MODEL` /
+`APEX_GEMINI_TAILOR_MODEL`).
+
+Tailored output is protected by a **one-page guard**: the compiled PDF's page count is
+checked, an overflow triggers one repair pass with concrete bullet-length feedback, and a
+second overflow falls back to canonical wording (never ships a 2-page résumé).
 
 ## Deploy
 

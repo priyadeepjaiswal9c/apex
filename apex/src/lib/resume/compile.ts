@@ -41,19 +41,22 @@ export class LatexCompileError extends Error {
   }
 }
 
-/** Compile a .tex source to PDF. Returns the PDF bytes. */
-export async function compileLatex(texSource: string): Promise<Buffer> {
+/** Compile a .tex source to PDF. Returns the PDF bytes + page count. */
+export async function compileLatex(
+  texSource: string,
+): Promise<{ pdf: Buffer; pages: number }> {
   const workDir = await mkdtemp(path.join(tmpdir(), "apex-tex-"));
   try {
     const texPath = path.join(workDir, "resume.tex");
     await writeFile(texPath, texSource, "utf-8");
     const pdflatex = resolvePdflatex();
+    let stdout = "";
     try {
-      await execFileAsync(
+      ({ stdout } = await execFileAsync(
         pdflatex,
         ["-interaction=nonstopmode", "-halt-on-error", "-output-directory", workDir, texPath],
         { timeout: 120_000, cwd: workDir },
-      );
+      ));
     } catch (error) {
       const log = await readFile(path.join(workDir, "resume.log"), "utf-8").catch(() => "");
       const tail = log.split("\n").slice(-60).join("\n");
@@ -62,7 +65,10 @@ export async function compileLatex(texSource: string): Promise<Buffer> {
         tail,
       );
     }
-    return await readFile(path.join(workDir, "resume.pdf"));
+    const pdf = await readFile(path.join(workDir, "resume.pdf"));
+    const pageMatch = stdout.match(/Output written on .*\((\d+) pages?/);
+    const pages = pageMatch ? Number(pageMatch[1]) : 1;
+    return { pdf, pages };
   } finally {
     await rm(workDir, { recursive: true, force: true });
   }

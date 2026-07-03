@@ -65,14 +65,40 @@ export async function POST(request: Request) {
       },
     });
 
-    const patch = await generateTailorPatch(data, {
+    const target = {
       title: extracted.title,
       org: extracted.org,
       summary: extracted.summary,
       description: posting,
-    });
-    const tailored = applyTailorPatch(data, patch);
-    const { pdf, tex } = await renderResumePdf(tailored);
+    };
+    let patch = await generateTailorPatch(data, target);
+    let tailored = applyTailorPatch(data, patch);
+    let rendered = await renderResumePdf(tailored);
+
+    // one-page guard: the canonical résumé is exactly one page — a tailored
+    // version that overflows gets one repair pass with concrete feedback
+    if (rendered.pages > 1) {
+      const longBullets = [
+        ...patch.work.flatMap((w) => w.highlights),
+        ...patch.projects.flatMap((p) => p.highlights),
+      ]
+        .filter((h) => h.replace(/\*\*/g, "").length > 110)
+        .map((h) => `- (${h.replace(/\*\*/g, "").length} chars) ${h}`);
+      patch = await generateTailorPatch(
+        data,
+        target,
+        `Your patch produced a ${rendered.pages}-page PDF — it MUST fit one page. Shorten these bullets to ≤ 105 characters each (tighten wording, don't drop facts):\n${longBullets.join("\n")}`,
+      );
+      tailored = applyTailorPatch(data, patch);
+      rendered = await renderResumePdf(tailored);
+    }
+    // still overflowing → fall back to canonical content order/wording (always 1 page)
+    const overflowed = rendered.pages > 1;
+    if (overflowed) {
+      tailored = data;
+      rendered = await renderResumePdf(data);
+    }
+    const { pdf, tex } = rendered;
 
     const version = await prisma.resumeVersion.create({
       data: {
@@ -82,7 +108,9 @@ export async function POST(request: Request) {
         data: tailored as object,
         tex,
         pdf: new Uint8Array(pdf),
-        rationale: patch.rationale,
+        rationale: overflowed
+          ? `${patch.rationale}\n\n⚠ Tailored layout overflowed one page twice — this version uses the canonical wording as a safe fallback.`
+          : patch.rationale,
       },
     });
     const updated = await prisma.application.update({

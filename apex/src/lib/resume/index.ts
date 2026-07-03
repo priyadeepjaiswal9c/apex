@@ -15,8 +15,8 @@ export function parseResumeData(input: unknown): ResumeData {
 /** data → .tex → PDF bytes. The P0 spine end-to-end. */
 export async function renderResumePdf(
   data: ResumeData,
-): Promise<{ pdf: Buffer; tex: string }> {
+): Promise<{ pdf: Buffer; tex: string; pages: number }> {
   const tex = renderLatex(data);
-  const pdf = await compileLatex(tex);
-  return { pdf, tex };
+  const { pdf, pages } = await compileLatex(tex);
+  return { pdf, tex, pages };
 }

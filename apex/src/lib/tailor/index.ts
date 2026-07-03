@@ -1,5 +1,17 @@
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
-import { EXTRACT_MODEL, TAILOR_MODEL, getAnthropic } from "../llm/client";
+import {
+  EXTRACT_MODEL,
+  TAILOR_MODEL,
+  getAnthropic,
+  isAnthropicConfigured,
+  isLlmConfigured,
+  LlmNotConfiguredError,
+} from "../llm/client";
+import {
+  GEMINI_EXTRACT_MODEL,
+  GEMINI_TAILOR_MODEL,
+  geminiStructured,
+} from "../llm/gemini";
 import type { ResumeData } from "../resume";
 import {
   ExtractedOpportunitySchema,
@@ -12,20 +24,29 @@ export { ExtractedOpportunitySchema, TailorPatchSchema };
 export type { ExtractedOpportunity, TailorPatch };
 export { isLlmConfigured, LlmNotConfiguredError } from "../llm/client";
 
+const EXTRACT_SYSTEM =
+  "You extract structured facts from job/internship/hackathon postings. Be faithful to the text; never invent details.";
+
 /** Stage 1 (cheap model): raw posting text → structured opportunity. */
 export async function extractOpportunity(postingText: string): Promise<ExtractedOpportunity> {
+  if (!isLlmConfigured()) throw new LlmNotConfiguredError();
+  const userText = `Extract the opportunity details from this posting:\n\n<posting>\n${postingText}\n</posting>`;
+
+  if (!isAnthropicConfigured()) {
+    return geminiStructured(
+      GEMINI_EXTRACT_MODEL,
+      EXTRACT_SYSTEM,
+      userText,
+      ExtractedOpportunitySchema,
+    );
+  }
+
   const client = getAnthropic();
   const response = await client.messages.parse({
     model: EXTRACT_MODEL,
     max_tokens: 2048,
-    system:
-      "You extract structured facts from job/internship/hackathon postings. Be faithful to the text; never invent details.",
-    messages: [
-      {
-        role: "user",
-        content: `Extract the opportunity details from this posting:\n\n<posting>\n${postingText}\n</posting>`,
-      },
-    ],
+    system: EXTRACT_SYSTEM,
+    messages: [{ role: "user", content: userText }],
     output_config: { format: zodOutputFormat(ExtractedOpportunitySchema) },
   });
   if (!response.parsed_output) throw new Error("Extraction returned no parseable output");
@@ -36,8 +57,10 @@ const TAILOR_SYSTEM = `You are APEX's résumé-tailoring engine. You rewrite the
 
 Hard rules — violating any of these makes the output unusable:
 - NEVER invent facts, numbers, tools, or experience. Every claim must be supported by the original résumé. You may reword, reorder, emphasize, merge, or drop — never fabricate.
+- NEVER change what a claim concludes or implies. If a bullet says the study "advised against adoption", the rewrite must keep that outcome. Emphasis may change; meaning may not.
+- No adjective inflation: don't add words like "robust", "advanced", "cutting-edge" unless the original bullet had them. Proofread — no typos.
+- LENGTH IS CRITICAL: every bullet must be ≤ 110 characters BEFORE the ** markers are counted (the originals average ~105). Longer bullets wrap to two lines and push the résumé past one page, which is an automatic rejection. Never return more bullets for an entry than the original had.
 - Keep the rich-text convention: **bold** for emphasis of key facts/metrics, ~ for "approximately", – for ranges. Bold the terms most relevant to THIS posting.
-- Keep each bullet a single line of comparable length to the originals (the résumé must stay one page).
 - Keep bullets in strong action-verb form ("Shipped...", "Built...", "Led...").
 - Skills: only reorder or drop keywords within existing groups; never add new skills.
 - Projects: reorder so the most relevant project is first; drop a project only if clearly irrelevant AND space is needed.
@@ -48,8 +71,9 @@ Optimize for: (1) relevance to the posting's requirements, (2) ATS keyword match
 export async function generateTailorPatch(
   profile: ResumeData,
   opportunity: { title: string; org?: string | null; summary?: string | null; description: string },
+  feedback?: string,
 ): Promise<TailorPatch> {
-  const client = getAnthropic();
+  if (!isLlmConfigured()) throw new LlmNotConfiguredError();
 
   const resumeForModel = {
     work: profile.work.map(({ id, name, position, highlights }) => ({ id, name, position, highlights })),
@@ -60,15 +84,7 @@ export async function generateTailorPatch(
     awards: profile.awards.map(({ id, title, summary }) => ({ id, title, summary })),
   };
 
-  const response = await client.messages.parse({
-    model: TAILOR_MODEL,
-    max_tokens: 16000,
-    thinking: { type: "adaptive" },
-    system: TAILOR_SYSTEM,
-    messages: [
-      {
-        role: "user",
-        content: `<posting title=${JSON.stringify(opportunity.title)} org=${JSON.stringify(opportunity.org ?? "")}>
+  const userText = `<posting title=${JSON.stringify(opportunity.title)} org=${JSON.stringify(opportunity.org ?? "")}>
 ${opportunity.summary ? opportunity.summary + "\n\n" : ""}${opportunity.description}
 </posting>
 
@@ -76,9 +92,19 @@ ${opportunity.summary ? opportunity.summary + "\n\n" : ""}${opportunity.descript
 ${JSON.stringify(resumeForModel, null, 2)}
 </resume>
 
-Produce the tailor patch for this posting.`,
-      },
-    ],
+Produce the tailor patch for this posting.${feedback ? `\n\nIMPORTANT FEEDBACK on your previous attempt — fix this:\n${feedback}` : ""}`;
+
+  if (!isAnthropicConfigured()) {
+    return geminiStructured(GEMINI_TAILOR_MODEL, TAILOR_SYSTEM, userText, TailorPatchSchema);
+  }
+
+  const client = getAnthropic();
+  const response = await client.messages.parse({
+    model: TAILOR_MODEL,
+    max_tokens: 16000,
+    thinking: { type: "adaptive" },
+    system: TAILOR_SYSTEM,
+    messages: [{ role: "user", content: userText }],
     output_config: { format: zodOutputFormat(TailorPatchSchema) },
   });
   if (!response.parsed_output) throw new Error("Tailoring returned no parseable output");
