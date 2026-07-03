@@ -1,0 +1,245 @@
+{
+  "basics": {
+    "name": "Priyadeep Jaiswal",
+    "label": "AI Engineer · ECE @ IIT Patna",
+    "email": "priyadeep_2401ec10@iitp.ac.in",
+    "phone": "+91-7827555207",
+    "location": {
+      "city": "Noida",
+      "region": "Uttar Pradesh",
+      "postalCode": "201301",
+      "countryCode": "IN"
+    },
+    "profiles": [
+      {
+        "network": "LinkedIn",
+        "username": "priyadeep-jaiswal-39ab001b5",
+        "url": "https://www.linkedin.com/in/priyadeep-jaiswal-39ab001b5/",
+        "label": "LinkedIn Profile"
+      },
+      {
+        "network": "GitHub",
+        "username": "priyadeepjaiswal9c",
+        "url": "https://github.com/priyadeepjaiswal9c",
+        "label": "GitHub Profile"
+      }
+    ]
+  },
+  "education": [
+    {
+      "id": "iit-patna",
+      "institution": "Indian Institute of Technology, Patna",
+      "studyType": "Bachelor of Technology",
+      "area": "Electronics and Communication Engineering",
+      "score": "CPI: 7.55",
+      "startDate": "2024-07",
+      "endDate": "2028-05"
+    },
+    {
+      "id": "vivekanada-school",
+      "institution": "The Vivekanada School Narela, Delhi",
+      "studyType": "Class 12th, PCM",
+      "score": "Percentage: 90.8%",
+      "startDate": "2022-04",
+      "endDate": "2024-05"
+    }
+  ],
+  "work": [
+    {
+      "id": "windflow-ai",
+      "name": "Windflow.ai",
+      "position": "AI Engineering Intern",
+      "location": "Gurgaon, India",
+      "startDate": "2026-05",
+      "endDate": "2026-07",
+      "highlights": [
+        "Shipped a production **LLM voice interviewer** on **GCP Cloud Run** probing agents on **4 diagnostic pillars**.",
+        "Unified **14 OCR engines** and **9 LLM extractors** into a single benchmark suite with **250+** automated tests.",
+        "Evaluated a **20-model** forecasting zoo on **12 public datasets**; GBMs beat seasonal-naive by **9–18%** on RMSSE.",
+        "Led a pre-registered A/B study on **5 paired builds**; measured **4–5%** token savings, advised against adoption.",
+        "Developed a human-in-the-loop golden pipeline: **ROVER** voting, **Dawid–Skene EM**, and LLM arbitration.",
+        "Instrumented per-call LLM cost analytics (**Langfuse**, **LiteLLM**) on a PostgreSQL backend with abuse detection."
+      ],
+      "keywords": [
+        "LLM",
+        "GCP Cloud Run",
+        "OCR",
+        "forecasting",
+        "A/B testing",
+        "Langfuse",
+        "LiteLLM",
+        "PostgreSQL",
+        "voice AI",
+        "evaluation"
+      ]
+    }
+  ],
+  "projects": [
+    {
+      "id": "meridian",
+      "name": "Meridian",
+      "tagline": "Multi-Agent Energy Supply-Chain AI",
+      "keywords": ["Next.js", "TypeScript", "deck.gl"],
+      "links": [
+        { "label": "GitHub", "url": "https://github.com/priyadeepjaiswal9c" }
+      ],
+      "summary": "Multi-agent crisis-response app for global energy supply chains with live geospatial data and economic cascade simulation.",
+      "highlights": [
+        "Built a multi-agent crisis-response app in **2.4K LOC** TypeScript with **12** components, **3** sim engines.",
+        "Wired **4 live data APIs** (EIA, GDELT, OFAC, AISStream) into a real-time deck.gl geospatial dashboard.",
+        "Modeled a **6-metric** economic cascade with a sanctions-compliance layer vetting **3** reroutes per crisis."
+      ]
+    },
+    {
+      "id": "tark-ai",
+      "name": "TARK AI",
+      "tagline": "AI Legal Assistant & Contract Generator",
+      "keywords": ["Python", "Ollama", "LaTeX"],
+      "links": [
+        { "label": "GitHub", "url": "https://github.com/Harsh-B25/Legal-Assistant" },
+        {
+          "label": "Pitch Deck",
+          "url": "https://github.com/Harsh-B25/Legal-Assistant/blob/main/CYF1396_Team%20Name_phase1_Presentation.pdf"
+        }
+      ],
+      "summary": "AI legal assistant with a Generator–Challenger LLM pipeline that auto-generates verified legal contracts rendered from LaTeX.",
+      "highlights": [
+        "Co-developed (**team of 4**) an AI legal assistant serving **3 user personas** that auto-generates legal contracts.",
+        "Architected a **2-stage Generator–Challenger LLM pipeline** where a fact-checker model verifies every answer.",
+        "Programmed **6+ parameterized legal templates** (NDA, rent, partnership) that auto-render LaTeX to PDF.",
+        "Instrumented **audit-mode JSON logging** and a **5-turn** conversation memory capturing every model decision."
+      ]
+    },
+    {
+      "id": "campus-cab-pooling",
+      "name": "Campus Cab Pooling Platform",
+      "tagline": "IIT Patna",
+      "keywords": ["Python", "PyQt5", "SQLite"],
+      "links": [
+        {
+          "label": "GitHub",
+          "url": "https://github.com/priyadeepjaiswal9c/Cab_Pooling_Application"
+        },
+        {
+          "label": "Presentation",
+          "url": "https://github.com/priyadeepjaiswal9c/Cab_Pooling_Application/blob/main/cab_pooling_submission/Cab_Pooling_Application_Presentation.pdf"
+        }
+      ],
+      "summary": "MVC desktop app for campus ride pooling with fuzzy search, date-range queries, and popular-route analytics.",
+      "highlights": [
+        "Built a **~900-LOC MVC** desktop app (Python) for campus ride pooling across **3 route types** and festivals.",
+        "Modeled a normalized **3-table SQLite** schema with **SHA-256** password hashing and credential validation.",
+        "Engineered **3 search modes**: fuzzy Levenshtein matching, date-range queries, and popular-route analytics."
+      ]
+    }
+  ],
+  "awards": [
+    {
+      "id": "amazon-ml-summer-school-2026",
+      "title": "Amazon ML Summer School 2026",
+      "summary": "Selected in top **3,000** of **1,34,000+** applicants (~**2%** selection rate).",
+      "date": "2026"
+    },
+    {
+      "id": "jee-advanced-2024",
+      "title": "JEE Advanced 2024",
+      "summary": "Secured All India Rank **5673** among the top **2.5 lakh** shortlisted JEE Mains qualifiers.",
+      "date": "2024"
+    },
+    {
+      "id": "jee-mains-2024",
+      "title": "JEE Mains 2024",
+      "summary": "Scored **98.7 percentile** (All India Rank **19903**) among **1.5 million** candidates nationwide.",
+      "date": "2024"
+    },
+    {
+      "id": "inter-iit-cultural-7",
+      "title": "Inter IIT Cultural Meet 7.0",
+      "summary": "Won the **Bronze** medal in Stageplay, competing against teams from all **23 IITs**."
+    }
+  ],
+  "skills": [
+    {
+      "name": "Programming",
+      "keywords": ["Python", "TypeScript", "JavaScript", "C++", "C", "SQL", "Bash"]
+    },
+    {
+      "name": "AI/ML",
+      "keywords": [
+        "LLM Pipeline Design",
+        "Agentic Systems",
+        "Prompt Engineering",
+        "STT (Whisper, Sarvam)",
+        "LightGBM"
+      ]
+    },
+    {
+      "name": "Frameworks & Databases",
+      "keywords": [
+        "Next.js",
+        "React",
+        "Node.js/Express",
+        "FastAPI",
+        "Prisma",
+        "PostgreSQL",
+        "SQLite",
+        "PyQt5"
+      ]
+    },
+    {
+      "name": "Cloud & Tools",
+      "keywords": [
+        "GCP (Cloud Run, Cloud SQL, Secret Manager)",
+        "Docker",
+        "Langfuse",
+        "Git",
+        "Figma",
+        "LaTeX"
+      ]
+    },
+    {
+      "name": "Concepts",
+      "keywords": [
+        "MVC Architecture",
+        "Modular System Design",
+        "Database Schema Design",
+        "REST APIs",
+        "OOP",
+        "DSA",
+        "PRD"
+      ]
+    },
+    {
+      "name": "Coursework",
+      "keywords": [
+        "Data Structures",
+        "Signals & Systems",
+        "Probability",
+        "Linear Algebra",
+        "Statistics",
+        "Complex Analysis"
+      ]
+    }
+  ],
+  "x_extracurricular": [
+    {
+      "id": "tedx-iitp",
+      "title": "TEDxIITPatna Sub-Coordinator",
+      "summary": "Curated **8** speakers from **1,000+** contacts for a **300+** attendee TEDx event."
+    },
+    {
+      "id": "yavanika",
+      "title": "Yavanika (Dramatics) Sub-Coordinator",
+      "summary": "Managed a **50-member** cast across **5** productions; acted in **2** plays."
+    },
+    {
+      "id": "nss",
+      "title": "NSS Volunteer",
+      "summary": "Mentored **100+** students across **2** schools over **2** semesters via labs & wellness drives."
+    }
+  ],
+  "meta": {
+    "version": "v1",
+    "canonical": true
+  }
+}
