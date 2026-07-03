@@ -38,10 +38,14 @@ model Opportunity {
   deadline     DateTime?
   /// where it came from: "manual" or an adapter id like "devpost"
   source       String        @default("manual")
+  /// stable id within the source, for discovery dedupe
+  externalId   String?
   tags         String[]      @default([])
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
   applications Application[]
+
+  @@unique([source, externalId])
 }
 
 enum AppStatus {

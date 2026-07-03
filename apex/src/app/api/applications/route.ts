@@ -24,52 +24,80 @@ export async function GET() {
 }
 
 const CreateSchema = z.object({
-  posting: z.string().min(40, "Paste the full posting text (at least a few lines)."),
+  posting: z.string().min(40, "Paste the full posting text (at least a few lines).").optional(),
+  opportunityId: z.string().optional(),
   notes: z.string().optional(),
 });
 
-/** Posting-in → tailored-résumé-out. The P1 core loop. */
+/**
+ * Posting-in → tailored-résumé-out. The P1 core loop.
+ * P3: also accepts an opportunityId from the discovery radar — the
+ * opportunity is already structured, so extraction is skipped.
+ */
 export async function POST(request: Request) {
   const parsed = CreateSchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) {
+  if (!parsed.success || (!parsed.data.posting && !parsed.data.opportunityId)) {
     return Response.json(
-      { error: parsed.error.issues[0]?.message ?? "Invalid request" },
+      {
+        error: parsed.success
+          ? "Provide a posting or an opportunityId"
+          : (parsed.error.issues[0]?.message ?? "Invalid request"),
+      },
       { status: 400 },
     );
   }
-  const { posting, notes } = parsed.data;
+  const { posting, opportunityId, notes } = parsed.data;
 
   try {
     const profile = await getOrSeedProfile();
     const data = profileData(profile);
 
-    const extracted = await extractOpportunity(posting);
-    const opportunity = await prisma.opportunity.create({
-      data: {
-        domain: extracted.domain,
-        title: extracted.title,
-        org: extracted.org,
-        location: extracted.location,
-        description: posting,
-        deadline: extracted.deadline ? new Date(extracted.deadline) : null,
-        tags: extracted.tags,
-        source: "manual",
-      },
-    });
+    let opportunity;
+    if (opportunityId) {
+      opportunity = await prisma.opportunity.findUnique({ where: { id: opportunityId } });
+      if (!opportunity) {
+        return Response.json({ error: "Opportunity not found" }, { status: 404 });
+      }
+      const existing = await prisma.application.findFirst({
+        where: { opportunityId },
+        include: { opportunity: true },
+      });
+      if (existing) {
+        return Response.json(
+          { application: existing, alreadyTracked: true },
+          { status: 200 },
+        );
+      }
+    } else {
+      const extracted = await extractOpportunity(posting!);
+      opportunity = await prisma.opportunity.create({
+        data: {
+          domain: extracted.domain,
+          title: extracted.title,
+          org: extracted.org,
+          location: extracted.location,
+          description: posting!,
+          deadline: extracted.deadline ? new Date(extracted.deadline) : null,
+          tags: extracted.tags,
+          source: "manual",
+        },
+      });
+    }
+
     const application = await prisma.application.create({
       data: {
         opportunityId: opportunity.id,
         status: "TAILORING",
         notes: notes ?? null,
-        events: { create: { type: "created", payload: { extracted } } },
+        events: { create: { type: "created", payload: { source: opportunity.source } } },
       },
     });
 
     const target = {
-      title: extracted.title,
-      org: extracted.org,
-      summary: extracted.summary,
-      description: posting,
+      title: opportunity.title,
+      org: opportunity.org,
+      summary: null,
+      description: opportunity.description,
     };
     let patch = await generateTailorPatch(data, target);
     let tailored = applyTailorPatch(data, patch);
@@ -104,7 +132,7 @@ export async function POST(request: Request) {
       data: {
         profileId: profile.id,
         applicationId: application.id,
-        label: [extracted.title, extracted.org].filter(Boolean).join(" · "),
+        label: [opportunity.title, opportunity.org].filter(Boolean).join(" · "),
         data: tailored as object,
         tex,
         pdf: new Uint8Array(pdf),

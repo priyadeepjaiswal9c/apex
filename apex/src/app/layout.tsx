@@ -29,6 +29,7 @@ export const metadata: Metadata = {
 
 const NAV = [
   { href: "/", label: "Missions" },
+  { href: "/radar", label: "Radar" },
   { href: "/profile", label: "Living You" },
   { href: "/feed.json", label: "Feed" },
 ];
