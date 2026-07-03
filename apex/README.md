@@ -1,36 +1,76 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# APEX — Autonomous Career Agent
 
-## Getting Started
+One hub for **jobs + internships + hackathons** with a LaTeX-native résumé-tailoring core.
+Paste a posting → APEX extracts it, tailors your résumé (content only — the template, layout,
+and ATS-parsability are preserved), compiles a PDF, and tracks the application through the
+full funnel. Publishes the [ODYSSEY content feed](../../SHARED-INTERFACES.md) at `/feed.json`.
 
-First, run the development server:
+## Architecture
+
+**Spine + adapters.**
+
+- **Spine** — Profile ("Living You" career graph, JSON Resume + extensions) · Résumé core
+  (JSON → LaTeX → PDF) · Tracker (opportunity → application funnel) · Event log (the outcome-
+  learning substrate).
+- **Adapters** — each opportunity channel plugs into the same spine. P1 ships the manual
+  paste adapter; hackathon/internship/job discovery adapters and the assisted-apply browser
+  extension come next (see `../BUILD_STATE.md`).
+
+### Résumé core
+
+- `src/lib/resume/types.ts` — zod data model (JSON Resume + `x_` extensions). Bullets use a
+  tiny rich-text convention: `**bold**`, `~` ≈, `–` ranges.
+- `src/lib/resume/template.ts` — faithful reproduction of the sb2nov / Jake Gutierrez
+  template in `../../main.tex`, incl. `\pdfgentounicode=1` (ATS-parsable text layer).
+- `src/lib/resume/compile.ts` — pdflatex wrapper (TinyTeX/MacTeX autodetected, or set
+  `PDFLATEX_PATH`).
+- `src/lib/tailor/` — two-stage LLM pipeline: **extraction** (cheap model) → **tailor patch**
+  (strong model). The model returns a *patch* keyed by entry ids — rewritten bullets,
+  reordering, inclusion flags — never a full résumé, so contact info and structure can't be
+  corrupted. Guards reject invented skills.
+
+## Setup
+
+Prereqs: Node 20+, Postgres running locally, a LaTeX distribution with `pdflatex`
+(TinyTeX: `curl -sL https://yihui.org/tinytex/install-bin-unix.sh | sh`).
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cd apex
+npm install
+# .env: set DATABASE_URL (defaults to local postgres apex_dev) and ANTHROPIC_API_KEY
+npx prisma migrate dev
+npm run dev            # → http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The profile seeds itself from `src/data/profile.seed.json` on first request. Edit it live on
+the **Living You** page.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Without `ANTHROPIC_API_KEY`, everything works except extraction/tailoring (those endpoints
+return a clear 503).
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## CLI render (no server needed)
 
-## Learn More
+```bash
+npm run render         # seed JSON → out/Priyadeep_Jaiswal_Resume.pdf (+ .tex)
+```
 
-To learn more about Next.js, take a look at the following resources:
+## API
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Route | What |
+|---|---|
+| `POST /api/applications` `{posting}` | posting → extract → tailor → PDF → tracked application |
+| `GET /api/applications` · `PATCH /api/applications/:id` | list / update status + notes |
+| `GET /api/resume-versions/:id/pdf` | tailored PDF (`?download=1` to download) |
+| `GET/PUT /api/profile` · `GET /api/profile/pdf` | canonical profile / rendered PDF |
+| `GET /feed.json` | ODYSSEY content feed (JSON Resume + extensions, v1) |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Models
 
-## Deploy on Vercel
+Tiered per the APEX doctrine — `claude-haiku-4-5` for extraction, `claude-opus-4-8` for
+tailoring. Override with `APEX_EXTRACT_MODEL` / `APEX_TAILOR_MODEL`.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Deploy
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Single Docker image (Next.js standalone + TinyTeX) — Vercel serverless can't run pdflatex;
+use Fly.io / Railway / Render + Supabase Postgres. (Dockerfile lands with P4 productization;
+hosting account + domain are in the Human Review queue.)

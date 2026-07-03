@@ -1,0 +1,102 @@
+// APEX spine — Profile + Résumé versions + Opportunity + Application funnel + Event log.
+// Adapters (hackathons, internships, jobs) all speak to these tables.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Profile {
+  id             String          @id @default(cuid())
+  name           String
+  /// canonical ResumeData (JSON Resume + x-extensions), validated by zod
+  data           Json
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  resumeVersions ResumeVersion[]
+}
+
+enum Domain {
+  HACKATHON
+  INTERNSHIP
+  JOB
+}
+
+model Opportunity {
+  id           String        @id @default(cuid())
+  domain       Domain
+  title        String
+  org          String?
+  url          String?
+  location     String?
+  /// raw posting text as pasted/fetched — input to the tailoring engine
+  description  String
+  deadline     DateTime?
+  /// where it came from: "manual" or an adapter id like "devpost"
+  source       String        @default("manual")
+  tags         String[]      @default([])
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  applications Application[]
+}
+
+enum AppStatus {
+  DISCOVERED
+  TAILORING
+  READY
+  SUBMITTED
+  INTERVIEW
+  OFFER
+  ACCEPTED
+  REJECTED
+  WITHDRAWN
+}
+
+model Application {
+  id             String          @id @default(cuid())
+  opportunityId  String
+  opportunity    Opportunity     @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  status         AppStatus       @default(DISCOVERED)
+  notes          String?
+  submittedAt    DateTime?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  resumeVersions ResumeVersion[]
+  events         Event[]
+
+  @@index([status])
+}
+
+model ResumeVersion {
+  id            String       @id @default(cuid())
+  profileId     String
+  profile       Profile      @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  applicationId String?
+  application   Application? @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+  label         String
+  /// tailored ResumeData snapshot
+  data          Json
+  tex           String?
+  pdf           Bytes?
+  /// LLM's explanation of what it changed and why (shown to the user)
+  rationale     String?
+  createdAt     DateTime     @default(now())
+
+  @@index([applicationId])
+}
+
+/// Append-only audit + outcome log. The P4 learning loop trains on this.
+model Event {
+  id            String       @id @default(cuid())
+  applicationId String?
+  application   Application? @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  type          String
+  payload       Json?
+  createdAt     DateTime     @default(now())
+
+  @@index([applicationId, createdAt])
+}

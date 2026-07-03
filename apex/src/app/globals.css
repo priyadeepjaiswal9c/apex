@@ -1,26 +1,81 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+@theme {
+  --color-ink-950: #0b0d11;
+  --color-ink-900: #101318;
+  --color-ink-850: #141821;
+  --color-ink-800: #1a1f2a;
+  --color-ink-700: #242b39;
+  --color-ink-500: #4a5468;
+  --color-ink-300: #8b94a7;
+  --color-paper: #e9e6df;
+  --color-paper-dim: #b8b4ab;
+  --color-amber: #e8b64c;
+  --color-amber-bright: #f5c96a;
+  --color-lime: #a8d962;
+  --color-sky: #6fb8e8;
+  --color-violet: #a48fe0;
+  --color-emerald: #5ecf9a;
+  --color-rose: #e07a7a;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --font-sans: var(--font-archivo), sans-serif;
+  --font-display: var(--font-instrument), serif;
+  --font-mono: var(--font-plex-mono), monospace;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-ink-950);
+  color: var(--color-paper);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--color-amber);
+  color: var(--color-ink-950);
+}
+
+/* faint blueprint grid behind everything */
+.grid-atmosphere {
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 0.018) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.018) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+
+.hairline {
+  border-color: rgb(255 255 255 / 0.08);
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.rise {
+  animation: rise-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.rise-1 { animation-delay: 0.05s; }
+.rise-2 { animation-delay: 0.12s; }
+.rise-3 { animation-delay: 0.19s; }
+.rise-4 { animation-delay: 0.26s; }
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+.pulse-dot { animation: pulse-dot 1.4s ease-in-out infinite; }
+
+textarea:focus-visible,
+input:focus-visible,
+button:focus-visible,
+a:focus-visible {
+  outline: 1.5px solid var(--color-amber);
+  outline-offset: 2px;
 }

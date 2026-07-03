@@ -1,0 +1,117 @@
+import { z } from "zod";
+import { prisma } from "@/lib/db";
+import { getOrSeedProfile, profileData } from "@/lib/profile";
+import { renderResumePdf, LatexCompileError } from "@/lib/resume";
+import {
+  applyTailorPatch,
+  extractOpportunity,
+  generateTailorPatch,
+  LlmNotConfiguredError,
+} from "@/lib/tailor";
+
+export async function GET() {
+  const applications = await prisma.application.findMany({
+    orderBy: { updatedAt: "desc" },
+    include: {
+      opportunity: true,
+      resumeVersions: {
+        select: { id: true, label: true, rationale: true, createdAt: true },
+        orderBy: { createdAt: "desc" },
+      },
+    },
+  });
+  return Response.json(applications);
+}
+
+const CreateSchema = z.object({
+  posting: z.string().min(40, "Paste the full posting text (at least a few lines)."),
+  notes: z.string().optional(),
+});
+
+/** Posting-in → tailored-résumé-out. The P1 core loop. */
+export async function POST(request: Request) {
+  const parsed = CreateSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    return Response.json(
+      { error: parsed.error.issues[0]?.message ?? "Invalid request" },
+      { status: 400 },
+    );
+  }
+  const { posting, notes } = parsed.data;
+
+  try {
+    const profile = await getOrSeedProfile();
+    const data = profileData(profile);
+
+    const extracted = await extractOpportunity(posting);
+    const opportunity = await prisma.opportunity.create({
+      data: {
+        domain: extracted.domain,
+        title: extracted.title,
+        org: extracted.org,
+        location: extracted.location,
+        description: posting,
+        deadline: extracted.deadline ? new Date(extracted.deadline) : null,
+        tags: extracted.tags,
+        source: "manual",
+      },
+    });
+    const application = await prisma.application.create({
+      data: {
+        opportunityId: opportunity.id,
+        status: "TAILORING",
+        notes: notes ?? null,
+        events: { create: { type: "created", payload: { extracted } } },
+      },
+    });
+
+    const patch = await generateTailorPatch(data, {
+      title: extracted.title,
+      org: extracted.org,
+      summary: extracted.summary,
+      description: posting,
+    });
+    const tailored = applyTailorPatch(data, patch);
+    const { pdf, tex } = await renderResumePdf(tailored);
+
+    const version = await prisma.resumeVersion.create({
+      data: {
+        profileId: profile.id,
+        applicationId: application.id,
+        label: [extracted.title, extracted.org].filter(Boolean).join(" · "),
+        data: tailored as object,
+        tex,
+        pdf: new Uint8Array(pdf),
+        rationale: patch.rationale,
+      },
+    });
+    const updated = await prisma.application.update({
+      where: { id: application.id },
+      data: {
+        status: "READY",
+        events: { create: { type: "tailored", payload: { resumeVersionId: version.id } } },
+      },
+      include: { opportunity: true },
+    });
+
+    return Response.json(
+      { application: updated, resumeVersionId: version.id, rationale: patch.rationale },
+      { status: 201 },
+    );
+  } catch (error) {
+    if (error instanceof LlmNotConfiguredError) {
+      return Response.json({ error: error.message }, { status: 503 });
+    }
+    if (error instanceof LatexCompileError) {
+      return Response.json(
+        { error: `LaTeX compile failed.\n${error.log}` },
+        { status: 500 },
+      );
+    }
+    console.error("application create failed", error);
+    return Response.json(
+      { error: error instanceof Error ? error.message : "Unknown error" },
+      { status: 500 },
+    );
+  }
+}
