@@ -23,11 +23,14 @@ interface GeminiResponse {
   error?: { message?: string };
 }
 
+const RETRYABLE = new Set([429, 500, 503, 529]);
+
 async function callGemini(
   model: string,
   system: string,
   user: string,
   jsonSchema: unknown,
+  attempt = 0,
 ): Promise<string> {
   const res = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
@@ -51,6 +54,10 @@ async function callGemini(
   );
   const body = (await res.json()) as GeminiResponse;
   if (!res.ok) {
+    if (RETRYABLE.has(res.status) && attempt < 3) {
+      await new Promise((r) => setTimeout(r, 2000 * 2 ** attempt + Math.random() * 1000));
+      return callGemini(model, system, user, jsonSchema, attempt + 1);
+    }
     throw new Error(`Gemini ${model} error ${res.status}: ${body.error?.message ?? "unknown"}`);
   }
   const text = body.candidates?.[0]?.content?.parts

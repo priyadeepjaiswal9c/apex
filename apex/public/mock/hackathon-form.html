@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>HackVerse 2026 — Application (APEX mock form)</title>
+  <style>
+    body { font: 15px/1.5 -apple-system, sans-serif; background: #f5f6f8; color: #1c2333; margin: 0; }
+    .wrap { max-width: 680px; margin: 40px auto; background: #fff; border: 1px solid #e1e4ea; border-radius: 10px; padding: 32px; }
+    h1 { font-size: 22px; margin: 0 0 4px; }
+    .sub { color: #6a7285; margin: 0 0 24px; font-size: 13px; }
+    label { display: block; font-weight: 600; font-size: 13px; margin: 16px 0 4px; }
+    input, textarea, select { width: 100%; box-sizing: border-box; padding: 9px 10px; border: 1px solid #cfd5e1; border-radius: 6px; font: inherit; }
+    textarea { min-height: 84px; }
+    .radio-row { display: flex; gap: 16px; margin-top: 6px; }
+    .radio-row label { font-weight: 400; margin: 0; display: flex; gap: 6px; align-items: center; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    button { margin-top: 22px; background: #2f5cff; color: #fff; border: 0; border-radius: 6px; padding: 11px 18px; font: 600 14px inherit; cursor: pointer; }
+    .apex-sim { position: fixed; top: 14px; right: 14px; background: #0b0d11; color: #e8b64c; border: 1px solid #e8b64c; border-radius: 6px; padding: 9px 14px; font: 600 12px ui-monospace, monospace; cursor: pointer; }
+    #sim-status { position: fixed; top: 54px; right: 14px; font: 11px ui-monospace, monospace; color: #6a7285; max-width: 260px; text-align: right; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>HackVerse 2026 — Hacker Application</h1>
+    <p class="sub">Mock Devfolio-style form for testing APEX Assist. The submit button does nothing.</p>
+    <form onsubmit="event.preventDefault(); alert('Mock form — nothing was submitted.');">
+      <div class="row">
+        <div><label for="fn">First name *</label><input id="fn" name="first_name" type="text" required /></div>
+        <div><label for="ln">Last name *</label><input id="ln" name="last_name" type="text" required /></div>
+      </div>
+      <label for="em">Email address *</label>
+      <input id="em" name="email" type="email" required />
+      <label for="ph">Phone (with country code)</label>
+      <input id="ph" name="phone" type="tel" />
+      <div class="row">
+        <div><label for="gh">GitHub profile URL *</label><input id="gh" name="github" type="url" placeholder="https://github.com/username" /></div>
+        <div><label for="li">LinkedIn URL</label><input id="li" name="linkedin" type="url" /></div>
+      </div>
+      <label for="college">College / University *</label>
+      <input id="college" name="college" type="text" />
+      <div class="row">
+        <div>
+          <label for="grad">Graduation year *</label>
+          <select id="grad" name="grad_year">
+            <option value="">Select…</option>
+            <option>2026</option><option>2027</option><option>2028</option><option>2029</option>
+          </select>
+        </div>
+        <div>
+          <label for="tshirt">T-shirt size</label>
+          <select id="tshirt" name="tshirt">
+            <option value="">Select…</option>
+            <option>S</option><option>M</option><option>L</option><option>XL</option>
+          </select>
+        </div>
+      </div>
+      <label>Have you built with LLM agents before? *</label>
+      <div class="radio-row" role="radiogroup" aria-label="Have you built with LLM agents before?">
+        <label><input type="radio" name="agents_exp" value="yes" /> Yes</label>
+        <label><input type="radio" name="agents_exp" value="no" /> No</label>
+      </div>
+      <label for="why">Why do you want to attend HackVerse? * (max 500 chars)</label>
+      <textarea id="why" name="why" maxlength="500"></textarea>
+      <label for="project">Tell us about something you've built (max 600 chars)</label>
+      <textarea id="project" name="project" maxlength="600"></textarea>
+      <button type="submit">Submit application</button>
+    </form>
+  </div>
+
+  <button class="apex-sim" id="apex-sim">▶ Simulate APEX fill</button>
+  <div id="sim-status"></div>
+
+  <!-- chrome.runtime stub so the REAL built content script runs outside the extension -->
+  <script>
+    const __listeners = [];
+    window.chrome = {
+      runtime: {
+        sendMessage: async (msg) => {
+          const res = await fetch(msg.path, {
+            method: msg.method ?? "GET",
+            headers: msg.body ? { "Content-Type": "application/json" } : undefined,
+            body: msg.body ? JSON.stringify(msg.body) : undefined,
+          });
+          return { ok: res.ok, status: res.status, data: await res.json().catch(() => null) };
+        },
+        onMessage: { addListener: (fn) => __listeners.push(fn) },
+      },
+    };
+    document.getElementById("apex-sim").addEventListener("click", async () => {
+      const status = document.getElementById("sim-status");
+      status.textContent = "mapping fields…";
+      const apps = await window.chrome.runtime.sendMessage({ type: "api", path: "/api/applications" });
+      const applicationId = apps.ok && apps.data[0] ? apps.data[0].id : undefined;
+      const outcome = await new Promise((resolve) => {
+        for (const fn of __listeners) fn({ type: "apex-fill", applicationId }, null, resolve);
+      });
+      status.textContent = outcome.ok
+        ? `filled ${outcome.filled}/${outcome.total} fields ✓ (review + submit is yours)`
+        : `error: ${outcome.error}`;
+    });
+  </script>
+  <script src="/mock/content.js"></script>
+</body>
+</html>

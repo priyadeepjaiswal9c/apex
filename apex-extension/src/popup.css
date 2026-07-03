@@ -1,0 +1,88 @@
+:root {
+  --ink: #0b0d11;
+  --ink-800: #1a1f2a;
+  --paper: #e9e6df;
+  --paper-dim: #b8b4ab;
+  --amber: #e8b64c;
+  --lime: #a8d962;
+  --rose: #e07a7a;
+}
+
+* { box-sizing: border-box; margin: 0; }
+
+body {
+  width: 320px;
+  background: var(--ink);
+  color: var(--paper);
+  font: 13px/1.45 "Archivo", "Helvetica Neue", sans-serif;
+}
+
+header {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 12px 14px;
+  border-bottom: 1px solid rgb(255 255 255 / 0.08);
+}
+
+.wordmark { font: 400 18px Georgia, serif; letter-spacing: 0.04em; }
+.dot { color: var(--amber); }
+.tag {
+  font: 500 10px ui-monospace, monospace;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--paper-dim);
+  flex: 1;
+}
+.status { color: var(--rose); font-size: 10px; }
+.status.up { color: var(--lime); }
+
+main { padding: 14px; display: grid; gap: 10px; }
+
+.field-label {
+  font: 500 10px ui-monospace, monospace;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--paper-dim);
+}
+
+select {
+  width: 100%;
+  background: var(--ink-800);
+  color: var(--paper);
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-radius: 3px;
+  padding: 7px 8px;
+  font: inherit;
+}
+
+button {
+  background: var(--amber);
+  color: var(--ink);
+  border: 0;
+  border-radius: 3px;
+  padding: 9px;
+  font: 600 12px "Archivo", sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+button:hover { filter: brightness(1.08); }
+button:disabled { opacity: 0.45; cursor: default; }
+
+.result { font: 11px ui-monospace, monospace; color: var(--paper-dim); min-height: 14px; white-space: pre-wrap; }
+.result.ok { color: var(--lime); }
+.result.err { color: var(--rose); }
+
+.pdf-link { font: 11px ui-monospace, monospace; color: var(--amber); text-decoration: none; }
+.pdf-link:hover { text-decoration: underline; }
+
+footer {
+  padding: 10px 14px;
+  border-top: 1px solid rgb(255 255 255 / 0.08);
+  font: 10px ui-monospace, monospace;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--paper-dim);
+}
+footer strong { color: var(--amber); }

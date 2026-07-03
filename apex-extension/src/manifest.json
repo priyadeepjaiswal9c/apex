@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "APEX Assist",
+  "version": "0.1.0",
+  "description": "Assisted apply: autofills application forms from your APEX profile and tailored résumé. You review and submit.",
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "APEX Assist"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "permissions": ["activeTab", "scripting", "storage"],
+  "host_permissions": ["http://localhost:3000/*"]
+}

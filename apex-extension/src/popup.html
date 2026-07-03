@@ -1,0 +1,31 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header>
+      <span class="wordmark">APEX<span class="dot">.</span></span>
+      <span class="tag">assist</span>
+      <span id="status" class="status" title="APEX server status">●</span>
+    </header>
+
+    <main>
+      <label class="field-label" for="application">Fill using</label>
+      <select id="application">
+        <option value="">Profile only (no target)</option>
+      </select>
+
+      <button id="fill">Fill this page</button>
+      <p id="result" class="result"></p>
+
+      <a id="pdf" class="pdf-link" target="_blank" hidden>Tailored PDF ↗</a>
+    </main>
+
+    <footer>
+      <span>review everything —</span> <strong>you submit</strong>
+    </footer>
+  </body>
+  <script src="popup.js"></script>
+</html>
