@@ -62,7 +62,31 @@ npm run render         # seed JSON → out/Priyadeep_Jaiswal_Resume.pdf (+ .tex)
 | `GET /api/applications` · `PATCH /api/applications/:id` | list / update status + notes |
 | `GET /api/resume-versions/:id/pdf` | tailored PDF (`?download=1` to download) |
 | `GET/PUT /api/profile` · `GET /api/profile/pdf` | canonical profile / rendered PDF |
-| `GET /feed.json` | ODYSSEY content feed (JSON Resume + extensions, v1) |
+| `POST /api/radar` | run discovery adapters (hackathons/internships/jobs) |
+| `POST /api/fill` | map a page's form fields → truthful values (assisted apply) |
+| `POST /api/auth` · `DELETE /api/auth` | passcode login / logout (P4) |
+| `GET/POST /api/credentials` | encrypted credential vault — write-only secrets (P4) |
+| `POST /api/billing/checkout` | billing scaffold — 501 unless enabled (P4) |
+| `GET /feed.json` | ODYSSEY content feed (JSON Resume + extensions, v1) — **public** |
+
+## Auto mode (P4 — sandboxed)
+
+An opt-in Playwright runner that fills an application form **autonomously**, using the exact
+same truthful field-mapping as assisted mode. Safety is structural:
+
+- **Allowlist-gated** — only `localhost`, curated public test sandboxes, and the bundled mock
+  form are permitted; real targets are refused before a browser launches and stay in Human
+  Review (extend with `APEX_AUTO_ALLOWED_HOSTS`).
+- **Isolated context** — a fresh, cookie-less browser context, so it can never act as a real
+  primary account.
+- **Dry-run by default** — fills the form but never submits (`--submit` only reaches
+  allowlisted sandboxes). An audit screenshot is saved to `out/auto/`.
+- **Full audit log** — every action is appended to the `Event` table as `auto_apply_step`.
+
+```bash
+npx playwright install chromium    # once
+npm run auto -- --url http://localhost:3000/mock/hackathon-form.html [--application <id>] [--submit] [--headed]
+```
 
 ## Models
 
@@ -76,8 +100,45 @@ Tailored output is protected by a **one-page guard**: the compiled PDF's page co
 checked, an overflow triggers one repair pass with concrete bullet-length feedback, and a
 second overflow falls back to canonical wording (never ships a 2-page résumé).
 
+## Productization (P4)
+
+- **Auth** — single-operator passcode. Set `APEX_PASSCODE` and every route is gated except
+  the login flow and the public `/feed.json` (ODYSSEY contract). Unset = open (local dev).
+  Programmatic clients (extension, ODYSSEY) can send the passcode as an `x-apex-key` header
+  instead of the cookie. Implemented as Next 16's `proxy.ts` (the renamed middleware).
+- **Credential vault** — `APEX_ENCRYPTION_KEY` enables an AES-256-GCM at-rest store for
+  **sandbox** auto-mode secrets only (the vault refuses non-allowlisted hosts). Secrets are
+  write-only: the API stores and lists metadata but never returns plaintext.
+- **Billing** — a Stripe-shaped scaffold, feature-flagged **off** (`APEX_BILLING_ENABLED`);
+  `POST /api/billing/checkout` returns 501 until wired.
+
 ## Deploy
 
-Single Docker image (Next.js standalone + TinyTeX) — Vercel serverless can't run pdflatex;
-use Fly.io / Railway / Render + Supabase Postgres. (Dockerfile lands with P4 productization;
-hosting account + domain are in the Human Review queue.)
+Single Docker image — **Next.js standalone + TinyTeX** (Vercel serverless can't run pdflatex).
+`next.config.ts` sets `output: "standalone"`; the `Dockerfile` installs TinyTeX and the exact
+LaTeX packages the résumé template needs.
+
+```bash
+docker build -t apex .
+docker run -p 3000:3000 \
+  -e DATABASE_URL=postgresql://… \
+  -e GEMINI_API_KEY=…  \                 # or ANTHROPIC_API_KEY (preferred)
+  -e APEX_PASSCODE=…   -e APEX_ENCRYPTION_KEY=… \
+  apex
+```
+
+Run `npx prisma migrate deploy` against the target database once (e.g. as a release step).
+
+- **Fly.io** — `fly launch` (detects the Dockerfile), attach Fly Postgres or a Supabase
+  `DATABASE_URL`, set secrets with `fly secrets set`. Bump the machine to ≥1GB (TinyTeX +
+  pdflatex).
+- **Railway / Render** — new service from this repo, Docker build, add a Postgres plugin (or
+  Supabase URL), set the env vars above. Render: use a Web Service with a persistent disk if
+  you want to cache the TeX tree.
+
+Auto mode (Playwright) is an **operator-run sandbox CLI**, deliberately not baked into the web
+image — run it from a trusted environment, never in production.
+
+**Human Review (external/irreversible — queued, not auto-done):** create the Supabase project
+(prod `DATABASE_URL`), pick a host + domain, and run the first real deploy. See
+`../BUILD_STATE.md`.

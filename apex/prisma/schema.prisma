@@ -93,6 +93,23 @@ model ResumeVersion {
   @@index([applicationId])
 }
 
+/// Encrypted credential store (P4). Secrets for SANDBOX auto-mode targets only —
+/// never a real primary account. `secret` is AES-256-GCM ciphertext; plaintext
+/// is never returned by the API.
+model Credential {
+  id        String   @id @default(cuid())
+  label     String
+  /// target host these credentials apply to (must be auto-mode allowlisted to use)
+  host      String
+  username  String?
+  /// AES-256-GCM ciphertext (base64(iv).base64(tag).base64(data))
+  secret    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([host, label])
+}
+
 /// Append-only audit + outcome log. The P4 learning loop trains on this.
 model Event {
   id            String       @id @default(cuid())
