@@ -9,7 +9,8 @@ import { isAuthorized } from "@/lib/auth";
  */
 
 // Public by contract or necessity — never gated.
-const PUBLIC_PREFIXES = ["/login", "/api/auth", "/feed.json"];
+// /api/health is public so the host's load-balancer probe can reach it.
+const PUBLIC_PREFIXES = ["/login", "/api/auth", "/feed.json", "/api/health"];
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
