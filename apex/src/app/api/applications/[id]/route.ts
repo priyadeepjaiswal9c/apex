@@ -26,6 +26,7 @@ const PatchSchema = z.object({
     .enum([
       "DISCOVERED",
       "TAILORING",
+      "FAILED",
       "READY",
       "SUBMITTED",
       "INTERVIEW",
@@ -74,7 +75,6 @@ export async function DELETE(
   const { id } = await params;
   const application = await prisma.application.findUnique({ where: { id } });
   if (!application) return Response.json({ error: "Not found" }, { status: 404 });
-  // deleting the opportunity cascades to the application + events
-  await prisma.opportunity.delete({ where: { id: application.opportunityId } });
+  await prisma.application.delete({ where: { id } });
   return new Response(null, { status: 204 });
 }

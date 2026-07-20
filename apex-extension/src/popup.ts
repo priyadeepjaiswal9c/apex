@@ -10,8 +10,12 @@ const selectEl = document.getElementById("application") as HTMLSelectElement;
 const fillBtn = document.getElementById("fill") as HTMLButtonElement;
 const resultEl = document.getElementById("result") as HTMLParagraphElement;
 const pdfLink = document.getElementById("pdf") as HTMLAnchorElement;
+const baseEl = document.getElementById("apex-base") as HTMLInputElement;
+const passcodeEl = document.getElementById("apex-passcode") as HTMLInputElement;
+const saveConfigBtn = document.getElementById("save-config") as HTMLButtonElement;
 
 const versionByApp = new Map<string, string>();
+let configuredBase = "http://localhost:3000";
 
 function api(path: string, method?: string, body?: unknown) {
   return chrome.runtime.sendMessage({ type: "api", path, method, body });
@@ -43,7 +47,7 @@ async function loadApplications() {
 function updatePdfLink() {
   const versionId = versionByApp.get(selectEl.value);
   if (versionId) {
-    pdfLink.href = `http://localhost:3000/api/resume-versions/${versionId}/pdf`;
+    pdfLink.href = `${configuredBase}/api/resume-versions/${versionId}/pdf`;
     pdfLink.hidden = false;
   } else {
     pdfLink.hidden = true;
@@ -51,6 +55,12 @@ function updatePdfLink() {
 }
 
 selectEl.addEventListener("change", updatePdfLink);
+
+saveConfigBtn.addEventListener("click", async () => {
+  const apexBase = baseEl.value.trim().replace(/\/$/, "") || "http://localhost:3000";
+  await chrome.storage.sync.set({ apexBase, apexPasscode: passcodeEl.value });
+  window.location.reload();
+});
 
 fillBtn.addEventListener("click", async () => {
   fillBtn.disabled = true;
@@ -79,4 +89,13 @@ fillBtn.addEventListener("click", async () => {
   }
 });
 
-loadApplications();
+async function init() {
+  const stored = await chrome.storage.sync.get(["apexBase", "apexPasscode"]);
+  configuredBase =
+    (stored.apexBase as string | undefined)?.replace(/\/$/, "") ?? "http://localhost:3000";
+  baseEl.value = configuredBase;
+  passcodeEl.value = (stored.apexPasscode as string | undefined) ?? "";
+  await loadApplications();
+}
+
+void init();

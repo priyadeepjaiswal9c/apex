@@ -6,9 +6,11 @@ import { STATUS_META, STATUS_ORDER, type AppStatusValue } from "./status";
 
 export function StatusControls({
   applicationId,
+  opportunityId,
   current,
 }: {
   applicationId: string;
+  opportunityId: string;
   current: string;
 }) {
   const router = useRouter();
@@ -29,8 +31,33 @@ export function StatusControls({
     }
   }
 
+  async function retryTailoring() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const response = await fetch("/api/applications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ opportunityId }),
+      });
+      if (!response.ok) throw new Error("Retry failed");
+      router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="flex flex-wrap gap-1.5">
+      {current === "FAILED" && (
+        <button
+          onClick={retryTailoring}
+          disabled={busy}
+          className="rounded-sm bg-amber px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-950 disabled:opacity-50"
+        >
+          retry tailoring
+        </button>
+      )}
       {STATUS_ORDER.map((status) => {
         const meta = STATUS_META[status];
         const active = status === current;

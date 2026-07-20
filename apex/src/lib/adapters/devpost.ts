@@ -34,7 +34,7 @@ export const devpostAdapter: Adapter = {
         `https://devpost.com/api/hackathons?status[]=open&page=${page}`,
         { headers: FETCH_HEADERS, signal: AbortSignal.timeout(20_000) },
       );
-      if (!res.ok) break;
+      if (!res.ok) throw new Error(`Devpost request failed (HTTP ${res.status})`);
       const body = (await res.json()) as { hackathons?: DevpostHackathon[] };
       for (const h of body.hackathons ?? []) {
         const themes = (h.themes ?? []).map((t) => t.name);

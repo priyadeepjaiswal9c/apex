@@ -4,6 +4,7 @@
  * submits). Every action is written to the Event log (type "auto_apply_step").
  *
  *   npm run auto -- --url <url> [--application <id>] [--submit] [--headed]
+ *                  [--i-know-not-sandbox]
  *
  * Defaults to the bundled local mock form served by the dev server.
  * `--submit` is honoured only on allowlisted sandbox targets; real targets are
@@ -25,12 +26,19 @@ async function main() {
   const applicationId = flag("application");
   const submit = bool("submit");
   const headed = bool("headed");
+  const acknowledgeNonSandboxSubmit = bool("i-know-not-sandbox");
 
   console.log(`\n▶ APEX auto mode ${submit ? "(SUBMIT)" : "(dry-run — will not submit)"}`);
   console.log(`  target: ${url}`);
   if (applicationId) console.log(`  application: ${applicationId}`);
 
-  const report = await runAutoApply({ url, applicationId, submit, headed });
+  const report = await runAutoApply({
+    url,
+    applicationId,
+    submit,
+    headed,
+    acknowledgeNonSandboxSubmit,
+  });
 
   console.log(`\n─ audit trail ─────────────────────────────`);
   for (const s of report.steps) {

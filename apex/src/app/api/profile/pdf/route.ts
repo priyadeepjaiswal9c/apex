@@ -14,7 +14,8 @@ export async function GET() {
     });
   } catch (error) {
     if (error instanceof LatexCompileError) {
-      return Response.json({ error: `LaTeX compile failed.\n${error.log}` }, { status: 500 });
+      console.error("profile PDF compile failed", error.log);
+      return Response.json({ error: "Résumé PDF compilation failed" }, { status: 500 });
     }
     throw error;
   }

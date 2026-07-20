@@ -12,6 +12,7 @@ datasource db {
 
 model Profile {
   id             String          @id @default(cuid())
+  singletonKey   String          @unique @default("canonical")
   name           String
   /// canonical ResumeData (JSON Resume + x-extensions), validated by zod
   data           Json
@@ -51,6 +52,7 @@ model Opportunity {
 enum AppStatus {
   DISCOVERED
   TAILORING
+  FAILED
   READY
   SUBMITTED
   INTERVIEW
@@ -73,6 +75,7 @@ model Application {
   events         Event[]
 
   @@index([status])
+  @@unique([opportunityId])
 }
 
 model ResumeVersion {
@@ -102,7 +105,7 @@ model Credential {
   /// target host these credentials apply to (must be auto-mode allowlisted to use)
   host      String
   username  String?
-  /// AES-256-GCM ciphertext (base64(iv).base64(tag).base64(data))
+  /// Versioned AES-256-GCM ciphertext with a persisted random salt
   secret    String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

@@ -28,6 +28,9 @@ npm run build        # → dist/
 1. Chrome → `chrome://extensions` → enable **Developer mode** (top right).
 2. **Load unpacked** → select `apex-extension/dist`.
 3. Make sure the APEX app is running (`npm --prefix ../apex run dev`).
+4. Open **Connection** in the popup, set the APEX URL and the same passcode as
+   `APEX_PASSCODE`, then click **Save + reconnect**. The background worker sends
+   it only as the `x-apex-key` request header.
 
 ## Use
 

@@ -3,7 +3,7 @@
 One hub for **jobs + internships + hackathons** with a LaTeX-native résumé-tailoring core.
 Paste a posting → APEX extracts it, tailors your résumé (content only — the template, layout,
 and ATS-parsability are preserved), compiles a PDF, and tracks the application through the
-full funnel. Publishes the [ODYSSEY content feed](../../SHARED-INTERFACES.md) at `/feed.json`.
+full funnel. Publishes the [ODYSSEY content feed](docs/SHARED-INTERFACES.md) at `/feed.json`.
 
 ## Architecture
 
@@ -102,8 +102,10 @@ second overflow falls back to canonical wording (never ships a 2-page résumé).
 
 ## Productization (P4)
 
-- **Auth** — single-operator passcode. Set `APEX_PASSCODE` and every route is gated except
-  the login flow and the public `/feed.json` (ODYSSEY contract). Unset = open (local dev).
+- **Auth** — single-operator passcode. Set `APEX_PASSCODE` and a separate, random
+  `APEX_SESSION_SECRET` (at least 32 characters); every route is gated except the login flow and
+  the public `/feed.json` (ODYSSEY contract). For deliberately open local development only, set
+  `APEX_DEV_NO_AUTH=true`; missing production auth configuration fails closed.
   Programmatic clients (extension, ODYSSEY) can send the passcode as an `x-apex-key` header
   instead of the cookie. Implemented as Next 16's `proxy.ts` (the renamed middleware).
 - **Credential vault** — `APEX_ENCRYPTION_KEY` enables an AES-256-GCM at-rest store for
@@ -123,7 +125,7 @@ docker build -t apex .
 docker run -p 3000:3000 \
   -e DATABASE_URL=postgresql://… \
   -e GEMINI_API_KEY=…  \                 # or ANTHROPIC_API_KEY (preferred)
-  -e APEX_PASSCODE=…   -e APEX_ENCRYPTION_KEY=… \
+  -e APEX_PASSCODE=…   -e APEX_SESSION_SECRET=… -e APEX_ENCRYPTION_KEY=… \
   apex
 ```
 

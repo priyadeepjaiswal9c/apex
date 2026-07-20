@@ -13,8 +13,9 @@ export async function GET() {
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (err) {
+    console.error("health check database failure", err);
     return Response.json(
-      { ok: false, db: "down", error: err instanceof Error ? err.message : String(err) },
+      { ok: false, db: "down", error: "Database unavailable" },
       { status: 503, headers: { "Cache-Control": "no-store" } },
     );
   }

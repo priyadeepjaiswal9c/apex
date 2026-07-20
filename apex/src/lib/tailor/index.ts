@@ -24,6 +24,69 @@ export { ExtractedOpportunitySchema, TailorPatchSchema };
 export type { ExtractedOpportunity, TailorPatch };
 export { isLlmConfigured, LlmNotConfiguredError } from "../llm/client";
 
+const TOKEN_RE = /[a-z0-9][a-z0-9+#./-]*/g;
+const LOW_SIGNAL_TOKENS = new Set([
+  "a",
+  "an",
+  "and",
+  "as",
+  "at",
+  "by",
+  "for",
+  "from",
+  "in",
+  "into",
+  "of",
+  "on",
+  "the",
+  "to",
+  "with",
+]);
+
+function highlightTokens(text: string): Set<string> {
+  return new Set(
+    (text.toLowerCase().replace(/\*\*/g, "").match(TOKEN_RE) ?? []).filter(
+      (token) => !LOW_SIGNAL_TOKENS.has(token),
+    ),
+  );
+}
+
+function derivationScore(candidate: string, original: string): number {
+  const candidatePlain = candidate.toLowerCase().replace(/\*\*/g, "").trim();
+  const originalPlain = original.toLowerCase().replace(/\*\*/g, "").trim();
+  if (!candidatePlain || !originalPlain) return 0;
+  if (candidatePlain.includes(originalPlain) || originalPlain.includes(candidatePlain)) return 1;
+
+  const candidateTokens = highlightTokens(candidatePlain);
+  const originalTokens = highlightTokens(originalPlain);
+  if (candidateTokens.size === 0 || originalTokens.size === 0) return 0;
+
+  const overlap = [...candidateTokens].filter((token) => originalTokens.has(token)).length;
+  const candidateCoverage = overlap / candidateTokens.size;
+  const sourceCoverage = overlap / originalTokens.size;
+  return Math.min(candidateCoverage, sourceCoverage * 1.35);
+}
+
+/**
+ * Guard model-written bullets against invented claims. A rewrite must retain
+ * substantial vocabulary from one source bullet, and every number in it must
+ * already occur in that source bullet.
+ */
+export function isDerivedHighlight(candidate: string, originals: string[]): boolean {
+  return originals.some((original) => {
+    const candidateNumbers = candidate.match(/\d+(?:[.,]\d+)*(?:%|\+)?/g) ?? [];
+    const originalNumbers = new Set(original.match(/\d+(?:[.,]\d+)*(?:%|\+)?/g) ?? []);
+    if (candidateNumbers.some((number) => !originalNumbers.has(number))) return false;
+    return derivationScore(candidate, original) >= 0.55;
+  });
+}
+
+function guardedHighlights(originals: string[], rewrites: string[]): string[] {
+  if (rewrites.length === 0 || rewrites.length > originals.length) return originals;
+  const accepted = rewrites.filter((rewrite) => isDerivedHighlight(rewrite, originals));
+  return accepted.length > 0 ? accepted : originals;
+}
+
 const EXTRACT_SYSTEM =
   "You extract structured facts from job/internship/hackathon postings. Be faithful to the text; never invent details.";
 
@@ -117,21 +180,28 @@ export function applyTailorPatch(profile: ResumeData, patch: TailorPatch): Resum
 
   for (const workPatch of patch.work) {
     const entry = tailored.work.find((w) => w.id === workPatch.id);
-    if (entry && workPatch.highlights.length > 0) entry.highlights = workPatch.highlights;
+    const original = profile.work.find((w) => w.id === workPatch.id);
+    if (entry && original) {
+      entry.highlights = guardedHighlights(original.highlights, workPatch.highlights);
+    }
   }
 
   const projectsById = new Map(tailored.projects.map((p) => [p.id, p]));
   const orderedProjects = [];
   for (const projectPatch of patch.projects) {
     const project = projectsById.get(projectPatch.id);
-    if (!project || !projectPatch.include) continue;
-    if (projectPatch.highlights.length > 0) project.highlights = projectPatch.highlights;
-    orderedProjects.push(project);
+    if (!project) continue;
     projectsById.delete(projectPatch.id);
+    if (!projectPatch.include) continue;
+    const original = profile.projects.find((p) => p.id === projectPatch.id);
+    if (original) {
+      project.highlights = guardedHighlights(original.highlights, projectPatch.highlights);
+    }
+    orderedProjects.push(project);
   }
   // anything the model forgot to mention stays, in original order, at the end
   orderedProjects.push(...projectsById.values());
-  tailored.projects = orderedProjects.length > 0 ? orderedProjects : tailored.projects;
+  tailored.projects = orderedProjects;
 
   for (const skillPatch of patch.skills) {
     const group = tailored.skills.find((g) => g.name === skillPatch.name);

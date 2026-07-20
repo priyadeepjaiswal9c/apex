@@ -13,19 +13,25 @@ interface ApiRequest {
   body?: unknown;
 }
 
-async function apiBase(): Promise<string> {
-  const stored = await chrome.storage.sync.get("apexBase");
-  return (stored.apexBase as string | undefined) ?? DEFAULT_BASE;
+async function apiConfig(): Promise<{ base: string; passcode?: string }> {
+  const stored = await chrome.storage.sync.get(["apexBase", "apexPasscode"]);
+  return {
+    base: (stored.apexBase as string | undefined) ?? DEFAULT_BASE,
+    passcode: (stored.apexPasscode as string | undefined) || undefined,
+  };
 }
 
 chrome.runtime.onMessage.addListener((message: ApiRequest, _sender, sendResponse) => {
   if (message.type !== "api") return;
   (async () => {
     try {
-      const base = await apiBase();
+      const { base, passcode } = await apiConfig();
+      const headers: Record<string, string> = {};
+      if (message.body) headers["Content-Type"] = "application/json";
+      if (passcode) headers["x-apex-key"] = passcode;
       const res = await fetch(`${base}${message.path}`, {
         method: message.method ?? "GET",
-        headers: message.body ? { "Content-Type": "application/json" } : undefined,
+        headers,
         body: message.body ? JSON.stringify(message.body) : undefined,
       });
       const data = await res.json().catch(() => null);

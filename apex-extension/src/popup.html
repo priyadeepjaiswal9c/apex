@@ -12,6 +12,15 @@
     </header>
 
     <main>
+      <details>
+        <summary>Connection</summary>
+        <label class="field-label" for="apex-base">APEX URL</label>
+        <input id="apex-base" type="url" value="http://localhost:3000" />
+        <label class="field-label" for="apex-passcode">Passcode</label>
+        <input id="apex-passcode" type="password" autocomplete="off" />
+        <button id="save-config" class="secondary" type="button">Save + reconnect</button>
+      </details>
+
       <label class="field-label" for="application">Fill using</label>
       <select id="application">
         <option value="">Profile only (no target)</option>

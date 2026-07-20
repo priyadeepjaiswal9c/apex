@@ -18,6 +18,7 @@ export function NewApplication() {
   const [phase, setPhase] = useState<Phase>("idle");
   const [step, setStep] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [retryOpportunityId, setRetryOpportunityId] = useState<string | null>(null);
 
   async function submit() {
     if (posting.trim().length < 40 || phase === "working") return;
@@ -32,11 +33,15 @@ export function NewApplication() {
       const res = await fetch("/api/applications", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ posting }),
+        body: JSON.stringify(retryOpportunityId ? { opportunityId: retryOpportunityId } : { posting }),
       });
       const body = await res.json();
-      if (!res.ok) throw new Error(body.error ?? `Request failed (${res.status})`);
+      if (!res.ok) {
+        if (body.retryable && body.opportunityId) setRetryOpportunityId(body.opportunityId);
+        throw new Error(body.error ?? `Request failed (${res.status})`);
+      }
       setPosting("");
+      setRetryOpportunityId(null);
       setPhase("idle");
       router.push(`/applications/${body.application.id}`);
       router.refresh();
@@ -60,7 +65,10 @@ export function NewApplication() {
       </div>
       <textarea
         value={posting}
-        onChange={(e) => setPosting(e.target.value)}
+        onChange={(e) => {
+          setPosting(e.target.value);
+          setRetryOpportunityId(null);
+        }}
         onKeyDown={(e) => {
           if ((e.metaKey || e.ctrlKey) && e.key === "Enter") submit();
         }}

@@ -1,29 +1,54 @@
 import { z } from "zod";
-import { SESSION_COOKIE, isAuthEnabled, sessionToken } from "@/lib/auth";
+import {
+  SESSION_COOKIE,
+  SESSION_MAX_AGE_SECONDS,
+  authConfiguration,
+  issueSession,
+  safeSecretEqual,
+} from "@/lib/auth";
+import {
+  clearLoginFailures,
+  loginRateLimit,
+  recordLoginFailure,
+  requestIp,
+} from "@/lib/auth-rate-limit";
 
-/**
- * Passcode login (P4). POST a passcode → sets an httpOnly session cookie.
- * DELETE clears it. When auth is disabled (no APEX_PASSCODE) login is a no-op.
- */
-
-const LoginSchema = z.object({ passcode: z.string().min(1) });
+const LoginSchema = z.object({ passcode: z.string().min(1).max(1_024) });
 
 export async function POST(request: Request) {
-  if (!isAuthEnabled()) {
+  const config = authConfiguration();
+  if (config.mode === "dev-disabled") {
     return Response.json({ ok: true, authDisabled: true });
   }
+  if (config.mode !== "enabled") {
+    console.error("APEX auth configuration error:", config.reason);
+    return Response.json({ error: "Authentication is not configured" }, { status: 503 });
+  }
+
+  const ip = requestIp(request);
+  const limit = loginRateLimit(ip);
+  if (!limit.allowed) {
+    return Response.json(
+      { error: "Too many attempts. Try again later." },
+      { status: 429, headers: { "Retry-After": String(limit.retryAfter) } },
+    );
+  }
+
   const parsed = LoginSchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) {
-    return Response.json({ error: "Passcode required" }, { status: 400 });
+  if (!parsed.success || !safeSecretEqual(parsed.data.passcode, config.passcode)) {
+    const retryAfter = recordLoginFailure(ip);
+    console.warn("APEX login failed", { ip, retryAfter });
+    return Response.json({ error: parsed.success ? "Incorrect passcode" : "Passcode required" }, {
+      status: parsed.success ? 401 : 400,
+      headers: { "Retry-After": String(retryAfter) },
+    });
   }
-  if (parsed.data.passcode !== process.env.APEX_PASSCODE) {
-    return Response.json({ error: "Incorrect passcode" }, { status: 401 });
-  }
-  const token = await sessionToken(parsed.data.passcode);
+
+  clearLoginFailures(ip);
   const res = Response.json({ ok: true });
   res.headers.set(
     "Set-Cookie",
-    `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${60 * 60 * 24 * 30}${process.env.NODE_ENV === "production" ? "; Secure" : ""}`,
+    `${SESSION_COOKIE}=${issueSession()}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_MAX_AGE_SECONDS}${process.env.NODE_ENV === "production" ? "; Secure" : ""}`,
   );
   return res;
 }

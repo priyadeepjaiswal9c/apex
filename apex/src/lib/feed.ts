@@ -1,7 +1,7 @@
 import type { ResumeData } from "./resume";
 
 /**
- * APEX → ODYSSEY content feed, per ../../SHARED-INTERFACES.md §1.
+ * APEX → ODYSSEY content feed, per ../../docs/SHARED-INTERFACES.md §1.
  * JSON Resume schema + extensions, versioned v1. ODYSSEY is read-only;
  * APEX owns writes.
  */

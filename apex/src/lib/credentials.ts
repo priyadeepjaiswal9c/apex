@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db";
 import { checkAllowed } from "@/lib/auto/allowlist";
-import { decryptSecret, encryptSecret } from "@/lib/crypto";
+import { encryptSecret } from "@/lib/crypto";
 
 /**
  * Credential vault service (P4). Stores secrets for SANDBOX auto-mode targets
@@ -44,14 +44,6 @@ export async function upsertCredential(input: CredentialInput): Promise<Credenti
 export async function listCredentials(): Promise<CredentialView[]> {
   const rows = await prisma.credential.findMany({ orderBy: { createdAt: "desc" } });
   return rows.map(view);
-}
-
-/** Internal use only (the auto runner) — returns decrypted secret. */
-export async function getSecret(host: string, label: string): Promise<string | null> {
-  const row = await prisma.credential.findUnique({
-    where: { host_label: { host, label } },
-  });
-  return row ? decryptSecret(row.secret) : null;
 }
 
 function view(row: {

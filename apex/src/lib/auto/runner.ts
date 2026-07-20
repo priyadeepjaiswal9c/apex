@@ -2,7 +2,11 @@ import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { chromium } from "playwright";
 import { prisma } from "@/lib/db";
-import { checkAllowed } from "@/lib/auto/allowlist";
+import {
+  checkAllowed,
+  checkNavigationAllowed,
+  isCuratedTarget,
+} from "@/lib/auto/allowlist";
 import { mapFields, type FormField } from "@/lib/fill/map";
 
 /**
@@ -23,6 +27,8 @@ export interface AutoRunOptions {
   applicationId?: string;
   /** false (default) = fill but do NOT submit. true = also click submit (sandbox only). */
   submit?: boolean;
+  /** Required in addition to submit for operator-added (non-curated) hosts. */
+  acknowledgeNonSandboxSubmit?: boolean;
   /** show the browser window instead of headless (debugging). */
   headed?: boolean;
   /** ms between field fills — human-grade pacing / rate limit. */
@@ -120,14 +126,48 @@ export async function runAutoApply(opts: AutoRunOptions): Promise<AutoRunReport>
     report.error = gate.reason;
     return report;
   }
+  if (!dryRun && !isCuratedTarget(opts.url) && !opts.acknowledgeNonSandboxSubmit) {
+    const reason =
+      "submission to an operator-added host requires --i-know-not-sandbox in addition to --submit";
+    report.allowed = false;
+    report.error = reason;
+    await log("submit_safety_check", false, reason);
+    return report;
+  }
 
   const browser = await chromium.launch({ headless: !opts.headed });
   try {
     // Isolated context: fresh storage, no persisted login — cannot act as a real account.
     const context = await browser.newContext();
     const page = await context.newPage();
+    let navigationViolation: string | null = null;
+
+    // Gate every main-frame document request so HTTP redirects and later form
+    // navigations cannot cross from an allowed host to a real target.
+    await page.route("**/*", async (route) => {
+      const request = route.request();
+      if (request.isNavigationRequest() && request.frame() === page.mainFrame()) {
+        const navigationGate = checkNavigationAllowed(request.url());
+        if (!navigationGate.ok) {
+          navigationViolation = navigationGate.reason;
+          await route.abort("blockedbyclient");
+          await page.close().catch(() => undefined);
+          return;
+        }
+      }
+      await route.continue();
+    });
+    page.on("framenavigated", (frame) => {
+      if (frame !== page.mainFrame()) return;
+      const navigationGate = checkNavigationAllowed(frame.url());
+      if (!navigationGate.ok) {
+        navigationViolation = navigationGate.reason;
+        void page.close().catch(() => undefined);
+      }
+    });
 
     await page.goto(opts.url, { waitUntil: "domcontentloaded", timeout: 30_000 });
+    if (navigationViolation) throw new Error(navigationViolation);
     await log("navigate", true, `loaded ${await page.title()}`);
 
     const fields = (await page.evaluate(`(${PAGE_COLLECT})()`)) as CollectedField[];
@@ -198,9 +238,15 @@ export async function runAutoApply(opts: AutoRunOptions): Promise<AutoRunReport>
     } else {
       const btn = page.locator('button[type="submit"], input[type="submit"]').first();
       if (await btn.count()) {
-        await btn.click({ timeout: 5000 }).catch(() => {});
-        report.submitted = true;
-        await log("submit", true, "clicked submit on sandbox target");
+        try {
+          await btn.click({ timeout: 5000 });
+          report.submitted = true;
+          await log("submit", true, "clicked submit on sandbox target");
+        } catch (error) {
+          const detail = `submit click failed: ${error instanceof Error ? error.message : "unknown error"}`;
+          report.error = detail;
+          await log("submit", false, detail);
+        }
       } else {
         await log("submit", false, "no submit button found");
       }
@@ -209,6 +255,7 @@ export async function runAutoApply(opts: AutoRunOptions): Promise<AutoRunReport>
     return report;
   } catch (e) {
     report.error = e instanceof Error ? e.message : "auto run failed";
+    if (report.error.startsWith("blocked navigation")) report.allowed = false;
     await log("error", false, report.error);
     return report;
   } finally {

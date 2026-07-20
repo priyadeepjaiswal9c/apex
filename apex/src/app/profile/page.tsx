@@ -12,9 +12,18 @@ export default function ProfilePage() {
 
   useEffect(() => {
     fetch("/api/profile")
-      .then((r) => r.json())
+      .then(async (response) => {
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(body.error ?? "Profile request failed");
+        return body;
+      })
       .then((body) => {
         setText(JSON.stringify(body.data, null, 2));
+        setLoaded(true);
+      })
+      .catch((fetchError) => {
+        setState("error");
+        setError(fetchError instanceof Error ? fetchError.message : "Profile request failed");
         setLoaded(true);
       });
   }, []);

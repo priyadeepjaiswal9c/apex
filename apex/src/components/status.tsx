@@ -1,6 +1,7 @@
 export const STATUS_ORDER = [
   "DISCOVERED",
   "TAILORING",
+  "FAILED",
   "READY",
   "SUBMITTED",
   "INTERVIEW",
@@ -18,6 +19,7 @@ export const STATUS_META: Record<
 > = {
   DISCOVERED: { label: "discovered", dot: "bg-ink-300", text: "text-ink-300" },
   TAILORING: { label: "tailoring", dot: "bg-amber", text: "text-amber", pulse: true },
+  FAILED: { label: "failed", dot: "bg-rose", text: "text-rose" },
   READY: { label: "ready", dot: "bg-lime", text: "text-lime" },
   SUBMITTED: { label: "submitted", dot: "bg-sky", text: "text-sky" },
   INTERVIEW: { label: "interview", dot: "bg-violet", text: "text-violet" },

@@ -37,7 +37,8 @@ ENV PDFLATEX_PATH="/root/.TinyTeX/bin/x86_64-linux/pdflatex"
 RUN tlmgr install \
       fontawesome5 marvosym titlesec enumitem fancyhdr tabularx multicol \
       babel-english lm fullpage latexsym verbatim hyperref xcolor \
-  && fmtutil-sys --all >/dev/null 2>&1 || true
+  && fmtutil-sys --all >/dev/null 2>&1 \
+  && kpsewhich fontawesome5.sty >/dev/null
 
 # Next standalone output: minimal server + traced deps.
 COPY --from=builder /app/.next/standalone ./

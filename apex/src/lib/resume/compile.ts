@@ -41,6 +41,15 @@ export class LatexCompileError extends Error {
   }
 }
 
+/** Parse pdflatex's authoritative page-count line. Missing output fails closed. */
+export function parsePdflatexPageCount(stdout: string): number {
+  const pageMatch = stdout.match(/Output written on .*\((\d+) pages?[,)]/);
+  if (!pageMatch) {
+    throw new LatexCompileError("pdflatex output did not report a PDF page count", stdout);
+  }
+  return Number(pageMatch[1]);
+}
+
 /** Compile a .tex source to PDF. Returns the PDF bytes + page count. */
 export async function compileLatex(
   texSource: string,
@@ -54,7 +63,14 @@ export async function compileLatex(
     try {
       ({ stdout } = await execFileAsync(
         pdflatex,
-        ["-interaction=nonstopmode", "-halt-on-error", "-output-directory", workDir, texPath],
+        [
+          "-no-shell-escape",
+          "-interaction=nonstopmode",
+          "-halt-on-error",
+          "-output-directory",
+          workDir,
+          texPath,
+        ],
         { timeout: 120_000, cwd: workDir },
       ));
     } catch (error) {
@@ -66,8 +82,7 @@ export async function compileLatex(
       );
     }
     const pdf = await readFile(path.join(workDir, "resume.pdf"));
-    const pageMatch = stdout.match(/Output written on .*\((\d+) pages?/);
-    const pages = pageMatch ? Number(pageMatch[1]) : 1;
+    const pages = parsePdflatexPageCount(stdout);
     return { pdf, pages };
   } finally {
     await rm(workDir, { recursive: true, force: true });

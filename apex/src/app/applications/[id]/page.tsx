@@ -56,7 +56,11 @@ export default async function ApplicationDetail({
         <h2 className="font-mono text-[12px] uppercase tracking-[0.2em] text-paper-dim">
           Status
         </h2>
-        <StatusControls applicationId={app.id} current={app.status} />
+        <StatusControls
+          applicationId={app.id}
+          opportunityId={app.opportunityId}
+          current={app.status}
+        />
       </section>
 
       <div className="rise rise-3 grid gap-6 lg:grid-cols-5">

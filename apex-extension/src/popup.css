@@ -46,7 +46,8 @@ main { padding: 14px; display: grid; gap: 10px; }
   color: var(--paper-dim);
 }
 
-select {
+select,
+input {
   width: 100%;
   background: var(--ink-800);
   color: var(--paper);
@@ -55,6 +56,16 @@ select {
   padding: 7px 8px;
   font: inherit;
 }
+
+details {
+  display: grid;
+  gap: 8px;
+  border-bottom: 1px solid rgb(255 255 255 / 0.08);
+  padding-bottom: 10px;
+}
+details[open] { display: grid; }
+summary { cursor: pointer; color: var(--paper-dim); font: 10px ui-monospace, monospace; text-transform: uppercase; }
+.secondary { background: var(--ink-800); color: var(--amber); border: 1px solid rgb(255 255 255 / 0.12); }
 
 button {
   background: var(--amber);

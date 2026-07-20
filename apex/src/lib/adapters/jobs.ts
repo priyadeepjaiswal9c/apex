@@ -25,7 +25,7 @@ async function fetchRemoteOk(): Promise<DiscoveredOpportunity[]> {
     headers: FETCH_HEADERS,
     signal: AbortSignal.timeout(20_000),
   });
-  if (!res.ok) return [];
+  if (!res.ok) throw new Error(`RemoteOK request failed (HTTP ${res.status})`);
   const body = (await res.json()) as RemoteOkJob[];
   return body
     .filter((j) => j && typeof j === "object" && j.position && j.id)
@@ -66,7 +66,7 @@ async function fetchArbeitnow(): Promise<DiscoveredOpportunity[]> {
     redirect: "follow",
     signal: AbortSignal.timeout(20_000),
   });
-  if (!res.ok) return [];
+  if (!res.ok) throw new Error(`Arbeitnow request failed (HTTP ${res.status})`);
   const body = (await res.json()) as { data?: ArbeitnowJob[] };
   return (body.data ?? [])
     .filter((j) => j.slug && j.title)

@@ -29,6 +29,59 @@ const CreateSchema = z.object({
   notes: z.string().optional(),
 });
 
+function isRetryableTransactionError(error: unknown): boolean {
+  const code =
+    typeof error === "object" && error !== null && "code" in error
+      ? String(error.code)
+      : "";
+  return code === "P2002" || code === "P2034";
+}
+
+async function claimApplication(opportunityId: string, notes?: string) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      return await prisma.$transaction(
+        async (tx) => {
+          const existing = await tx.application.findUnique({
+            where: { opportunityId },
+            include: { opportunity: true },
+          });
+          if (existing && existing.status !== "FAILED") {
+            return { application: existing, claimed: false };
+          }
+          if (existing) {
+            const application = await tx.application.update({
+              where: { id: existing.id },
+              data: {
+                status: "TAILORING",
+                notes: notes ?? existing.notes,
+                events: { create: { type: "tailoring_retried" } },
+              },
+              include: { opportunity: true },
+            });
+            return { application, claimed: true };
+          }
+          const application = await tx.application.create({
+            data: {
+              opportunityId,
+              status: "TAILORING",
+              notes: notes ?? null,
+              events: { create: { type: "created" } },
+            },
+            include: { opportunity: true },
+          });
+          return { application, claimed: true };
+        },
+        { isolationLevel: "Serializable" },
+      );
+    } catch (error) {
+      if (attempt < 2 && isRetryableTransactionError(error)) continue;
+      throw error;
+    }
+  }
+  throw new Error("Could not claim application for tailoring");
+}
+
 /**
  * Posting-in → tailored-résumé-out. The P1 core loop.
  * P3: also accepts an opportunityId from the discovery radar — the
@@ -47,6 +100,8 @@ export async function POST(request: Request) {
     );
   }
   const { posting, opportunityId, notes } = parsed.data;
+  let activeApplicationId: string | undefined;
+  let activeOpportunityId: string | undefined;
 
   try {
     const profile = await getOrSeedProfile();
@@ -57,16 +112,6 @@ export async function POST(request: Request) {
       opportunity = await prisma.opportunity.findUnique({ where: { id: opportunityId } });
       if (!opportunity) {
         return Response.json({ error: "Opportunity not found" }, { status: 404 });
-      }
-      const existing = await prisma.application.findFirst({
-        where: { opportunityId },
-        include: { opportunity: true },
-      });
-      if (existing) {
-        return Response.json(
-          { application: existing, alreadyTracked: true },
-          { status: 200 },
-        );
       }
     } else {
       const extracted = await extractOpportunity(posting!);
@@ -84,14 +129,16 @@ export async function POST(request: Request) {
       });
     }
 
-    const application = await prisma.application.create({
-      data: {
-        opportunityId: opportunity.id,
-        status: "TAILORING",
-        notes: notes ?? null,
-        events: { create: { type: "created", payload: { source: opportunity.source } } },
-      },
-    });
+    const claimed = await claimApplication(opportunity.id, notes);
+    if (!claimed.claimed) {
+      return Response.json(
+        { application: claimed.application, alreadyTracked: true },
+        { status: 200 },
+      );
+    }
+    const application = claimed.application;
+    activeApplicationId = application.id;
+    activeOpportunityId = opportunity.id;
 
     const target = {
       title: opportunity.title,
@@ -125,29 +172,37 @@ export async function POST(request: Request) {
     if (overflowed) {
       tailored = data;
       rendered = await renderResumePdf(data);
+      if (rendered.pages > 1) {
+        throw new Error(
+          `Canonical résumé is ${rendered.pages} pages; refusing to mark this application READY`,
+        );
+      }
     }
     const { pdf, tex } = rendered;
 
-    const version = await prisma.resumeVersion.create({
-      data: {
-        profileId: profile.id,
-        applicationId: application.id,
-        label: [opportunity.title, opportunity.org].filter(Boolean).join(" · "),
-        data: tailored as object,
-        tex,
-        pdf: new Uint8Array(pdf),
-        rationale: overflowed
-          ? `${patch.rationale}\n\n⚠ Tailored layout overflowed one page twice — this version uses the canonical wording as a safe fallback.`
-          : patch.rationale,
-      },
-    });
-    const updated = await prisma.application.update({
-      where: { id: application.id },
-      data: {
-        status: "READY",
-        events: { create: { type: "tailored", payload: { resumeVersionId: version.id } } },
-      },
-      include: { opportunity: true },
+    const { version, updated } = await prisma.$transaction(async (tx) => {
+      const version = await tx.resumeVersion.create({
+        data: {
+          profileId: profile.id,
+          applicationId: application.id,
+          label: [opportunity.title, opportunity.org].filter(Boolean).join(" · "),
+          data: tailored as object,
+          tex,
+          pdf: new Uint8Array(pdf),
+          rationale: overflowed
+            ? `${patch.rationale}\n\n⚠ Tailored layout overflowed one page twice — this version uses the canonical wording as a safe fallback.`
+            : patch.rationale,
+        },
+      });
+      const updated = await tx.application.update({
+        where: { id: application.id },
+        data: {
+          status: "READY",
+          events: { create: { type: "tailored", payload: { resumeVersionId: version.id } } },
+        },
+        include: { opportunity: true },
+      });
+      return { version, updated };
     });
 
     return Response.json(
@@ -155,18 +210,38 @@ export async function POST(request: Request) {
       { status: 201 },
     );
   } catch (error) {
+    if (activeApplicationId) {
+      await prisma.application
+        .updateMany({
+          where: { id: activeApplicationId, status: "TAILORING" },
+          data: { status: "FAILED" },
+        })
+        .then(async ({ count }) => {
+          if (count > 0) {
+            await prisma.event.create({
+              data: {
+                applicationId: activeApplicationId,
+                type: "tailoring_failed",
+                payload: { message: error instanceof Error ? error.message : "unknown failure" },
+              },
+            });
+          }
+        })
+        .catch((statusError) => console.error("failed to mark application FAILED", statusError));
+    }
+    const retry = activeOpportunityId
+      ? { applicationId: activeApplicationId, opportunityId: activeOpportunityId, retryable: true }
+      : {};
     if (error instanceof LlmNotConfiguredError) {
-      return Response.json({ error: error.message }, { status: 503 });
+      return Response.json({ error: error.message, ...retry }, { status: 503 });
     }
     if (error instanceof LatexCompileError) {
-      return Response.json(
-        { error: `LaTeX compile failed.\n${error.log}` },
-        { status: 500 },
-      );
+      console.error("application LaTeX compile failed", error.log);
+      return Response.json({ error: "Résumé PDF compilation failed", ...retry }, { status: 500 });
     }
     console.error("application create failed", error);
     return Response.json(
-      { error: error instanceof Error ? error.message : "Unknown error" },
+      { error: error instanceof Error ? error.message : "Unknown error", ...retry },
       { status: 500 },
     );
   }

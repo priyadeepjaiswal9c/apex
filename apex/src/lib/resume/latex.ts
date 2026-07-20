@@ -40,7 +40,13 @@ export function renderRich(text: string): string {
 
 /** Escape a URL for use inside \href{...}{...}. */
 export function escapeUrl(url: string): string {
-  return url.replace(/([%#&~])/g, "\\$1").replace(/_/g, "\\_");
+  // Backslashes must be stashed first: otherwise an attacker-controlled
+  // `\\input` can become a live control sequence inside hyperref's argument.
+  const BS = "\u0000";
+  return url
+    .replace(/\\/g, BS)
+    .replace(/([%#&~_{}])/g, "\\$1")
+    .replace(new RegExp(BS, "g"), "\\textbackslash{}");
 }
 
 const MONTHS = [

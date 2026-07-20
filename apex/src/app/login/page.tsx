@@ -3,6 +3,19 @@
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
+export function safeNextPath(value: string | null): string {
+  if (!value || !value.startsWith("/") || value.startsWith("//") || value.includes("\\")) {
+    return "/";
+  }
+  try {
+    const base = new URL("http://apex.local");
+    const resolved = new URL(value, base);
+    return resolved.origin === base.origin ? `${resolved.pathname}${resolved.search}${resolved.hash}` : "/";
+  } catch {
+    return "/";
+  }
+}
+
 function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
@@ -20,7 +33,7 @@ function LoginForm() {
       body: JSON.stringify({ passcode }),
     });
     if (res.ok) {
-      router.push(params.get("next") || "/");
+      router.push(safeNextPath(params.get("next")));
       router.refresh();
     } else {
       const body = await res.json().catch(() => ({}));

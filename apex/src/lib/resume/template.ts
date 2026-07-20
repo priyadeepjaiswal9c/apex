@@ -130,7 +130,7 @@ function renderHeading(data: ResumeData): string {
 
   const contact: string[] = [
     String.raw`\raisebox{-0.1\height}\faPhone\ ${escapeLatex(basics.phone)}`,
-    String.raw`\href{mailto:${basics.email}}{\raisebox{-0.2\height}\faEnvelope\  \underline{${escapeLatex(basics.email)}}}`,
+    String.raw`\href{${escapeUrl(`mailto:${basics.email}`)}}{\raisebox{-0.2\height}\faEnvelope\  \underline{${escapeLatex(basics.email)}}}`,
   ];
   for (const profile of basics.profiles) {
     const icon =
