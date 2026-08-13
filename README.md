@@ -64,9 +64,11 @@ See the [complete application guide](apex/README.md) for environment variables, 
 - **Sandbox before autonomy:** automated submission is limited to explicit test targets and defaults to dry-run.
 - **Auditable by design:** important actions are written to an event log.
 
-## Author and acknowledgements
+## Contributors
 
-**Priyadeep Jaiswal** — product design, architecture, implementation, and testing · [@priyadeepjaiswal9c](https://github.com/priyadeepjaiswal9c)
+| Contributor | Role |
+|---|---|
+| [**Priyadeep Jaiswal**](https://github.com/priyadeepjaiswal9c) | Owner; product design, architecture, implementation, and testing |
+| **Claude (Anthropic)** | AI-assisted development support |
 
-Claude was used as an AI development assistant during parts of the build. Product decisions, integration, verification, and repository ownership remain Priyadeep's. Runtime model integrations are documented separately in [`apex/README.md`](apex/README.md).
-
+Product decisions, integration, verification, and repository ownership remain Priyadeep's. Runtime model integrations are documented separately in [`apex/README.md`](apex/README.md).
