@@ -34,7 +34,6 @@ The model can propose wording and field mappings; deterministic validators prote
 | [`apex/`](apex/) | Next.js application, APIs, Prisma data layer, résumé engine, and sandbox runner |
 | [`apex-extension/`](apex-extension/) | Chrome extension for assisted form filling |
 | [`apex/README.md`](apex/README.md) | Full setup, architecture, API, safety, and deployment guide |
-| [`BUILD_STATE.md`](BUILD_STATE.md) | Implementation status and verification notes |
 
 ## Quick start
 
@@ -69,6 +68,5 @@ See the [complete application guide](apex/README.md) for environment variables, 
 | Contributor | Role |
 |---|---|
 | [**Priyadeep Jaiswal**](https://github.com/priyadeepjaiswal9c) | Owner; product design, architecture, implementation, and testing |
-| **Claude (Anthropic)** | AI-assisted development support |
 
 Product decisions, integration, verification, and repository ownership remain Priyadeep's. Runtime model integrations are documented separately in [`apex/README.md`](apex/README.md).

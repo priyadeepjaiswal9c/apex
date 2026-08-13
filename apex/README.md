@@ -14,7 +14,7 @@ full funnel. Publishes the [ODYSSEY content feed](docs/SHARED-INTERFACES.md) at 
   learning substrate).
 - **Adapters** — each opportunity channel plugs into the same spine. P1 ships the manual
   paste adapter; hackathon/internship/job discovery adapters and the assisted-apply browser
-  extension come next (see `../BUILD_STATE.md`).
+  extension build on the same contracts.
 
 ### Résumé core
 
@@ -141,6 +141,5 @@ Run `npx prisma migrate deploy` against the target database once (e.g. as a rele
 Auto mode (Playwright) is an **operator-run sandbox CLI**, deliberately not baked into the web
 image — run it from a trusted environment, never in production.
 
-**Human Review (external/irreversible — queued, not auto-done):** create the Supabase project
-(prod `DATABASE_URL`), pick a host + domain, and run the first real deploy. See
-`../BUILD_STATE.md`.
+**Human Review (external/irreversible):** create the Supabase project (production
+`DATABASE_URL`), pick a host and domain, and run the first real deployment.
